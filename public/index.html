@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Zona Zero AR</title>
+<meta name="description" content="Sparatutto in realtà aumentata dal vivo: il telefono è la tua arma. Lobby multigiocatore, ruoli, killstreak.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script src="vendor/peerjs.min.js" defer></script>
+</head>
+<body>
+
+<!-- HOME -->
+<section id="home" class="screen menu active">
+  <div class="home-wrap">
+    <div class="brand">
+      <div class="logo">ZONA<span>ZERO</span></div>
+      <p class="tag">Sparatutto in realtà aumentata. Il tuo telefono è l'arma, il mondo è la mappa.</p>
+    </div>
+    <div class="card home-card">
+      <label class="field">
+        <span>Nome in battaglia</span>
+        <input id="nick" maxlength="14" autocomplete="off" placeholder="Es. Falco">
+      </label>
+      <button id="btnCreate" class="btn primary big">Crea partita</button>
+      <div class="join-row">
+        <input id="joinCode" maxlength="4" autocomplete="off" placeholder="CODICE" aria-label="Codice partita">
+        <button id="btnJoin" class="btn big">Unisciti</button>
+      </div>
+      <button id="btnTraining" class="btn ghost">Poligono di tiro (da solo)</button>
+      <p id="homeMsg" class="msg" role="status"></p>
+    </div>
+    <ul class="howto">
+      <li><b>Crea</b> la partita su un telefono e fai entrare gli altri col codice.</li>
+      <li><b>Scansiona la maglia</b>: l'AI riconosce chi inquadri dal colore. Indossate maglie di colori diversi.</li>
+      <li><b>Inquadra e spara</b>: colpisci solo se il mirino è su una persona.</li>
+      <li class="warn">Gioca in spazi aperti e sicuri, e guarda dove metti i piedi.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="screen menu">
+  <header class="lobby-head">
+    <button id="btnLeave" class="btn ghost small">Esci</button>
+    <div class="code-box">
+      <span>Codice partita</span>
+      <strong id="lobbyCode">----</strong>
+    </div>
+    <button id="btnShare" class="btn small">Copia invito</button>
+  </header>
+  <div class="lobby-grid">
+    <div class="col">
+      <div class="card">
+        <h2>Partita</h2>
+        <div id="settings"></div>
+      </div>
+      <div class="card">
+        <div class="row-between"><h2>Giocatori</h2><button id="btnShuffle" class="btn ghost small hostonly">Mescola squadre</button></div>
+        <div id="roster"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h2>Il tuo equipaggiamento</h2>
+        <div id="teamPick" class="seg"></div>
+        <h3>Ruolo</h3>
+        <div id="legendPick" class="pick-grid"></div>
+        <h3>Arma</h3>
+        <div id="weaponPick" class="pick-grid weapons"></div>
+      </div>
+    </div>
+  </div>
+  <footer class="lobby-foot">
+    <div class="ai-status" id="aiStatus">AI: in caricamento…</div>
+    <button id="btnScan" class="btn">Scansiona maglia</button>
+    <button id="btnReady" class="btn primary">Pronto</button>
+    <button id="btnStart" class="btn primary hostonly">Avvia partita</button>
+  </footer>
+</section>
+
+<!-- GIOCO -->
+<section id="game" class="screen">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="ov"></canvas>
+  <div id="scopeMask"></div>
+  <div id="vig"></div>
+  <div id="lowhp"></div>
+  <div id="shieldFx"></div>
+  <div id="empFx"><span>EMP · SISTEMI DISTURBATI</span></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="hitmark"></div>
+  <div id="gun"></div>
+
+  <div id="hud">
+    <div id="topbar"></div>
+    <ul id="feed"></ul>
+    <div id="toasts"></div>
+    <div id="center"></div>
+    <div id="banner"></div>
+    <div id="nums"></div>
+    <button id="btnMenu" class="hbtn small" aria-label="Menu">II</button>
+    <div id="vitals">
+      <div class="who"><span id="vLegend"></span><span id="vName"></span><span id="vBuffs"></span></div>
+      <div class="bar shield"><i id="shBar"></i><em id="shTxt"></em></div>
+      <div class="bar hp"><i id="hpBar"></i><em id="hpTxt"></em></div>
+    </div>
+    <div id="ammo"><span id="wName"></span><strong id="ammoNow">30</strong><span id="ammoMax">/30</span></div>
+    <button id="btnFireL" class="hbtn fire small" aria-label="Spara">FUOCO</button>
+    <button id="btnAds" class="hbtn" aria-label="Mira">MIRA</button>
+    <button id="btnFire" class="hbtn fire" aria-label="Spara">FUOCO</button>
+    <button id="btnReload" class="hbtn" aria-label="Ricarica">RIC</button>
+    <button id="btnTac" class="hbtn abil" aria-label="Abilità tattica"><span class="ring"></span><span class="lbl">TATT</span></button>
+    <button id="btnUlt" class="hbtn abil ult" aria-label="Ultimate"><span class="ring"></span><span class="lbl">ULT</span></button>
+  </div>
+
+  <div id="loading" class="overlay"><div><div class="spin"></div><p id="loadTxt">Avvio fotocamera…</p></div></div>
+  <div id="countdown" class="overlay"><div><p>La partita inizia tra</p><strong id="cdNum">5</strong><button id="btnFull" class="btn small">Schermo intero</button></div></div>
+  <div id="dead" class="overlay"><div class="dead-box">
+    <p class="dead-title">ELIMINATO</p>
+    <p id="deadBy"></p>
+    <p id="deadTimer"></p>
+    <div id="deadWeapons" class="pick-grid weapons"></div>
+    <button id="btnScanDead" class="btn small">Scansiona maglia</button>
+  </div></div>
+  <div id="pause" class="overlay"><div class="dead-box">
+    <p class="dead-title small">Pausa</p>
+    <p>La partita continua per gli altri.</p>
+    <button id="btnResume" class="btn primary">Torna in gioco</button>
+    <button id="btnQuit" class="btn ghost">Abbandona partita</button>
+  </div></div>
+  <div class="rotate">Ruota il telefono in orizzontale</div>
+</section>
+
+<!-- FINE -->
+<section id="end" class="screen menu">
+  <div class="end-wrap">
+    <p id="endTitle" class="end-title">VITTORIA</p>
+    <p id="endSub"></p>
+    <div class="card"><table id="board"></table></div>
+    <div class="end-actions">
+      <button id="btnAgain" class="btn primary hostonly">Torna alla lobby</button>
+      <p id="endWait" class="msg">In attesa dell'host…</p>
+      <button id="btnEndLeave" class="btn ghost">Esci</button>
+    </div>
+  </div>
+</section>
+
+<!-- SCANSIONE MAGLIA -->
+<div id="scan" class="modal">
+  <video id="scanCam" playsinline muted autoplay></video>
+  <div class="scan-guide"><span>Inquadra solo la maglia, da vicino</span></div>
+  <div class="scan-ui">
+    <p id="scanMsg">Fatti inquadrare il busto da un amico, oppure usa la fotocamera frontale.</p>
+    <div class="scan-row">
+      <button id="scanFlip" class="btn small">Cambia fotocamera</button>
+      <button id="scanGo" class="btn primary">Scansiona</button>
+      <span id="scanSwatch" class="swatch"></span>
+      <button id="scanClose" class="btn ghost small">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<!-- FINESTRA GENERICA -->
+<div id="dialog" class="modal dialog"><div class="card">
+  <p id="dlgText"></p>
+  <div class="row-end"><button id="dlgNo" class="btn ghost">Annulla</button><button id="dlgOk" class="btn primary">OK</button></div>
+</div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
