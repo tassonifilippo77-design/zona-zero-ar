@@ -13,6 +13,7 @@ export class HostGame {
     this.settings = { mode: 'tdm', scoreLimit: MODES.tdm.scoreLimit, timeMin: 10, respawnSec: 8 };
     this.players = new Map();
     this.sigs = {};
+    this.faces = {};
     this.scores = { red: 0, blue: 0 };
     this.teamUav = { red: 0, blue: 0 };
     this.endsAt = 0;
@@ -59,13 +60,15 @@ export class HostGame {
       t: 'lobby', code: this.code, hostId: this.hostId, phase: this.phase, settings: this.settings,
       players: [...this.players.values()].map((p) => ({
         id: p.id, name: p.name, team: p.team, legend: p.legend, weapon: p.weapon,
-        ready: p.ready, scanned: p.scanned, color: p.color, connected: p.connected,
+        ready: p.ready, scanned: p.scanned, hasFace: !!p.hasFace, color: p.color, connected: p.connected,
       })),
       result: this.lastResult,
     };
   }
 
   pushLobby() { this.net.broadcast(this.lobbySnapshot()); }
+
+  pushSigs() { this.net.broadcast({ t: 'sigs', sigs: this.sigs, faces: this.faces }); }
 
   handle(from, msg) {
     if (!msg || typeof msg !== 'object') return;
@@ -86,7 +89,7 @@ export class HostGame {
         }
         this.net.sendTo(from, { t: 'welcome', id: from });
         this.pushLobby();
-        this.net.broadcast({ t: 'sigs', sigs: this.sigs });
+        this.pushSigs();
         if (this.phase === 'playing') this.net.sendTo(from, { t: 'start', inMs: 0 });
         break;
       }
@@ -98,11 +101,15 @@ export class HostGame {
         if (msg.weapon && WEAPONS[msg.weapon] && (inLobby || !p.alive)) p.weapon = msg.weapon;
         if (typeof msg.ready === 'boolean') p.ready = msg.ready;
         if (typeof msg.name === 'string' && msg.name.trim()) p.name = msg.name.trim().slice(0, 14);
-        if (Array.isArray(msg.sig) && msg.sig.length < 64) {
-          this.sigs[from] = msg.sig.map(Number);
+        const hasSig = Array.isArray(msg.sig) && msg.sig.length === 27;
+        const hasFace = Array.isArray(msg.face) && msg.face.length === 128;
+        if (hasSig || hasFace) {
+          if (hasSig) this.sigs[from] = msg.sig.map(Number); else delete this.sigs[from];
+          if (hasFace) this.faces[from] = msg.face.map(Number); else delete this.faces[from];
           p.scanned = true;
+          p.hasFace = hasFace;
           p.color = typeof msg.color === 'string' ? msg.color.slice(0, 7) : null;
-          this.net.broadcast({ t: 'sigs', sigs: this.sigs });
+          this.pushSigs();
         }
         this.pushLobby();
         break;
@@ -142,6 +149,7 @@ export class HostGame {
     if (this.phase === 'lobby' || this.phase === 'ended') {
       this.players.delete(id);
       delete this.sigs[id];
+      delete this.faces[id];
     } else {
       p.connected = false;
       p.alive = false;
@@ -182,7 +190,7 @@ export class HostGame {
   toLobby() {
     this.phase = 'lobby';
     for (const [id, p] of this.players) {
-      if (!p.connected) { this.players.delete(id); delete this.sigs[id]; } else p.ready = false;
+      if (!p.connected) { this.players.delete(id); delete this.sigs[id]; delete this.faces[id]; } else p.ready = false;
     }
     this.pushLobby();
   }

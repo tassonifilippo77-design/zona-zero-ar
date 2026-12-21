@@ -1,6 +1,7 @@
 // Schermata di gioco: fotocamera + AI + HUD + armi.
 import { WEAPONS, LEGENDS, STREAKS, BASE } from './config.js';
 import { loadDetector, Sampler, torsoHistogram, matchPlayer } from './vision.js';
+import { loadFace, faceReady, describeFaces, matchFace } from './face.js';
 import { sfx, buzz } from './audio.js';
 import { gunSVG, legendIcon } from './art.js';
 
@@ -61,6 +62,7 @@ export class Game {
     $('loadTxt').textContent = 'Avvio fotocamera e AI…';
     loadDetector().then((d) => { this.detector = d; this.checkLoaded(); })
       .catch(() => { $('loadTxt').textContent = 'AI non disponibile: impossibile riconoscere i bersagli su questo dispositivo.'; });
+    loadFace().catch(() => {});
     navigator.wakeLock?.request('screen').then((l) => { this.wake = l; }).catch(() => {});
     const me = this.roster[this.myId];
     if (me) this.setWeapon(me.weapon);
@@ -327,7 +329,7 @@ export class Game {
     for (const b of boxes) {
       let bestP = null, bestI = 0.3;
       for (const p of prev) { const i = iou(b, p); if (i > bestI) { bestI = i; bestP = p; } }
-      if (bestP) { b.pid = bestP.pid; b.maybeAlly = bestP.maybeAlly; b.idScore = bestP.idScore; }
+      if (bestP) { b.pid = bestP.pid; b.maybeAlly = bestP.maybeAlly; b.idScore = bestP.idScore; b.faceLock = bestP.faceLock; }
     }
     if (t - this.lastIdent > 180 && boxes.length) {
       this.lastIdent = t;
@@ -338,6 +340,7 @@ export class Game {
   }
 
   identify(frame, b) {
+    if (b.faceLock > performance.now()) return; // riconosciuto dal volto: vale di più
     const hist = torsoHistogram(frame, b);
     if (!hist) return;
     const R = this.roster;
@@ -351,6 +354,32 @@ export class Game {
     const second = m.ranking[1];
     if (!isAlly(m.id) && !isAlly(second.id)) { b.pid = m.id; b.idScore = m.score; b.maybeAlly = false; }
     else { b.pid = null; b.maybeAlly = true; }
+  }
+
+  // Cerca i volti nell'inquadratura e li abbina ai riquadri delle persone
+  findFaces(t) {
+    if (this.app.training || this.emp) return;
+    const v = this.video;
+    if (!v.videoWidth) return;
+    this.faceBusy = true;
+    this.lastFace = t;
+    describeFaces(v, 320).then((faces) => {
+      const R = this.roster;
+      const me = R[this.myId];
+      const teams = this.app.mode.teams;
+      const until = performance.now() + 5000;
+      for (const f of faces) {
+        const m = matchFace(f.desc, this.app.faces || {}, this.myId);
+        if (!m) continue;
+        const fx = f.x + f.w / 2, fy = f.y + f.h / 2;
+        // il volto deve stare nella parte alta del riquadro di una persona
+        const b = this.boxes.find((bx) => fx >= bx.x && fx <= bx.x + bx.w && fy >= bx.y && fy <= bx.y + bx.h * 0.45);
+        if (!b) continue;
+        b.pid = m.id;
+        b.faceLock = until;
+        b.maybeAlly = !!(teams && R[m.id] && R[m.id].team === me?.team);
+      }
+    }).catch((e) => console.warn(e)).finally(() => { this.faceBusy = false; });
   }
 
   // da coordinate video a coordinate schermo (con zoom di mira)
@@ -382,7 +411,8 @@ export class Game {
     this.el.classList.toggle('scoped', !!this.w.scope && this.adsAmt > 0.85);
     this.bloom = Math.max(1, this.bloom - dt * 2.2);
 
-    if (t - this.lastDetect > 66) { this.lastDetect = t; this.detect(t); }
+    if (t - this.lastDetect > 90) { this.lastDetect = t; this.detect(t); }
+    if (!this.faceBusy && this.boxes.length && faceReady() && t - (this.lastFace || 0) > 450) this.findFaces(t);
     this.layout();
 
     if (this.firePointers.size && this.w.auto) this.tryShoot(t);

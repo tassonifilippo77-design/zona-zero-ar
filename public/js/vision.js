@@ -17,7 +17,8 @@ export function loadDetector() {
       categoryAllowlist: ['person'],
       maxResults: 6,
     });
-    try { return await make('GPU'); } catch (e) { console.warn('GPU non disponibile, uso CPU', e); return make('CPU'); }
+    // Solo CPU: su alcuni dispositivi la modalità GPU non dà errori ma non trova nessuna persona.
+    return make('CPU');
   })();
   detectorPromise.catch(() => { detectorPromise = null; });
   return detectorPromise;

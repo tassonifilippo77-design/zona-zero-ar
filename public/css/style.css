@@ -280,8 +280,9 @@ h3 { font-size: 15px; color: var(--mute); margin-top: 16px; font-weight: 600; }
 .modal.show { display: block; }
 #scanCam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #scanCam.mirror { transform: scaleX(-1); }
-.scan-guide { position: absolute; left: 30%; right: 30%; top: 22%; bottom: 30%; border: 3px solid var(--acc); border-radius: 16px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); display: grid; place-items: start center; }
-.scan-guide span { margin-top: -30px; font-family: var(--head); font-size: 14px; background: rgba(0,0,0,.6); padding: 2px 10px; border-radius: 6px; }
+.scan-guide { position: absolute; left: 50%; transform: translateX(-50%); width: min(56vh, 70vw); top: 8%; bottom: 22%; border: 3px solid var(--acc); border-radius: 16px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.4); display: grid; place-items: start center; }
+.scan-guide .oval { position: absolute; left: 30%; right: 30%; top: 6%; height: 44%; border: 3px dashed rgba(255,255,255,.85); border-radius: 50%; }
+.scan-guide span { margin-top: 6px; position: relative; z-index: 1; font-family: var(--head); font-size: 14px; background: rgba(0,0,0,.6); padding: 2px 10px; border-radius: 6px; }
 .scan-ui { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px calc(16px + var(--safe-r)) calc(12px + var(--safe-b)) calc(16px + var(--safe-l)); background: rgba(0,0,0,.7); }
 .scan-ui p { margin: 0 0 8px; font-size: 14px; }
 .scan-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

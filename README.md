@@ -2,17 +2,19 @@
 
 Sparatutto multigiocatore in realtà aumentata, dal vivo. Ogni giocatore usa il telefono come arma:
 la fotocamera mostra il mondo reale, sopra c'è l'HUD (arma, mirino, munizioni, vita, scudo, abilità).
-Un'AI sul telefono riconosce le persone inquadrate; il colore della maglia dice **chi** hai colpito.
+Un'AI sul telefono riconosce le persone inquadrate; il **volto** (o, se sei di spalle, il colore della maglia)
+dice **chi** hai colpito. Tutto gira sul telefono: nessuna foto viene inviata, tra i telefoni viaggia solo
+un'impronta numerica del volto.
 
 Funziona nel browser: niente app store. Si installa anche sulla schermata home.
 
 ## Come si gioca
 1. Un giocatore apre il gioco e tocca **Crea partita**: riceve un codice di 4 caratteri.
 2. Gli altri inseriscono il codice e toccano **Unisciti**, oppure aprono il link di invito.
-3. Ognuno sceglie squadra, ruolo e arma, poi **scansiona la maglia** e tocca **Pronto**.
+3. Ognuno sceglie squadra, ruolo e arma, poi fa la **scansione di viso e maglia** (un selfie) e tocca **Pronto**.
 4. L'host avvia la partita. Inquadra un avversario e spara: colpisci solo se il mirino è sulla persona.
 
-Consigli: maglie di colori ben diversi (es. rossa, blu, gialla, verde), buona luce, telefono in orizzontale.
+Consigli: buona luce, telefono in orizzontale. Maglie di colori diversi aiutano quando qualcuno è di spalle.
 Gioca in spazi aperti e sicuri, e guarda dove cammini.
 
 ## Contenuti
@@ -48,12 +50,14 @@ Da computer: Spazio spara, A mira, R ricarica, Q tattica, E ultimate.
 - `public/js/net.js`: connessione tra i telefoni con PeerJS (WebRTC). Il telefono che crea la partita fa da host.
 - `public/js/host.js`: logica ufficiale della partita, sul telefono host (danni, uccisioni, punteggi, abilità, killstreak).
 - `public/js/vision.js`: rilevamento persone con MediaPipe (modello EfficientDet Lite, gira sul telefono) e firma colore della maglia.
+- `public/js/face.js`: riconoscimento dei volti con face-api (impronta di 128 numeri per giocatore).
 - `public/js/game.js`: schermata di gioco, fotocamera, sparo, HUD ed effetti.
 - `public/js/config.js`: tutti i numeri di bilanciamento (armi, ruoli, soglie di riconoscimento).
 
 ## Limiti noti
-- Il riconoscimento di *chi* hai colpito si basa sul colore della maglia: con colori simili o luce
-  molto diversa da quella della scansione può sbagliare. Se resta un solo nemico vivo, il colpo va a lui.
+- Il volto si riconosce solo se è visibile e abbastanza vicino (indicativamente entro 5–8 m).
+  Più lontano o di spalle conta il colore della maglia; con maglie simili può non capire chi è.
+  Se resta un solo nemico vivo, il colpo va comunque a lui.
 - Le persone molto lontane (oltre circa 15–20 m) appaiono piccole e l'AI può non vederle.
 - Su iPhone il browser non vibra e non va a schermo intero: per lo schermo intero aggiungi il gioco alla Home.
 - La connessione usa il server pubblico gratuito di PeerJS per far trovare i telefoni tra loro;

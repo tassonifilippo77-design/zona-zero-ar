@@ -41,7 +41,7 @@
     </div>
     <ul class="howto">
       <li><b>Crea</b> la partita su un telefono e fai entrare gli altri col codice.</li>
-      <li><b>Scansiona la tua maglia</b> (quella che indossi): gli altri ti riconoscono dal colore. Ognuno deve avere una maglia di colore diverso.</li>
+      <li><b>Scansiona viso e maglia</b> con un selfie: gli altri telefoni ti riconoscono dal volto e, se sei di spalle, dalla maglia.</li>
       <li><b>Inquadra e spara</b>: colpisci solo se il mirino è su una persona.</li>
       <li class="warn">Gioca in spazi aperti e sicuri, e guarda dove metti i piedi.</li>
     </ul>
@@ -82,7 +82,7 @@
   </div>
   <footer class="lobby-foot">
     <div class="ai-status" id="aiStatus">AI: in caricamento…</div>
-    <button id="btnScan" class="btn">Scansiona maglia</button>
+    <button id="btnScan" class="btn">Scansiona viso e maglia</button>
     <button id="btnReady" class="btn primary">Pronto</button>
     <button id="btnStart" class="btn primary hostonly">Avvia partita</button>
   </footer>
@@ -130,7 +130,7 @@
     <p id="deadBy"></p>
     <p id="deadTimer"></p>
     <div id="deadWeapons" class="pick-grid weapons"></div>
-    <button id="btnScanDead" class="btn small">Scansiona maglia</button>
+    <button id="btnScanDead" class="btn small">Scansiona viso e maglia</button>
   </div></div>
   <div id="pause" class="overlay"><div class="dead-box">
     <p class="dead-title small">Pausa</p>
@@ -158,9 +158,9 @@
 <!-- SCANSIONE MAGLIA -->
 <div id="scan" class="modal">
   <video id="scanCam" playsinline muted autoplay></video>
-  <div class="scan-guide"><span>Riempi il riquadro con la maglia</span></div>
+  <div class="scan-guide"><span>Viso nell'ovale, maglia sotto</span><i class="oval"></i></div>
   <div class="scan-ui">
-    <p id="scanMsg">Scansiona la maglia che indossi TU.</p>
+    <p id="scanMsg">Fatti un selfie: viso e maglia.</p>
     <div class="scan-row">
       <button id="scanFlip" class="btn small">Cambia fotocamera</button>
       <button id="scanGo" class="btn primary">Scansiona</button>

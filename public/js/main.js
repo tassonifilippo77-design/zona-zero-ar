@@ -4,6 +4,7 @@ import { Net, LocalNet, makeCode } from './net.js';
 import { HostGame } from './host.js';
 import { Game } from './game.js';
 import { loadDetector, Sampler, histogram, dominantColor } from './vision.js';
+import { loadFace, describeFaces } from './face.js';
 import { unlockAudio } from './audio.js';
 import { legendIcon, weaponIcon } from './art.js';
 
@@ -22,6 +23,7 @@ export const app = {
   code: '',
   lobby: null,     // ultima istantanea della lobby
   sigs: {},        // firme colore di tutti
+  faces: {},       // impronte del volto di tutti
   training: false,
   get me() { return this.lobby?.players.find((p) => p.id === this.myId) || null; },
   get isHost() { return !!this.host; },
@@ -159,7 +161,7 @@ $('btnTraining').onclick = () => {
 function resetSession() {
   app.host?.destroy();
   app.net?.close();
-  Object.assign(app, { net: null, host: null, myId: null, lobby: null, sigs: {}, training: false, code: '' });
+  Object.assign(app, { net: null, host: null, myId: null, lobby: null, sigs: {}, faces: {}, training: false, code: '' });
   document.body.classList.remove('is-host');
 }
 app.quit = () => { resetSession(); show('home'); };
@@ -169,7 +171,7 @@ function onMessage(msg) {
   switch (msg.t) {
     case 'welcome': app.myId = msg.id; applySavedProfile(); break;
     case 'lobby': app.lobby = msg; route(); renderLobby(); break;
-    case 'sigs': app.sigs = msg.sigs || {}; break;
+    case 'sigs': app.sigs = msg.sigs || {}; app.faces = msg.faces || {}; break;
     case 'start': game.onStart(msg.inMs); break;
     case 'state': game.onState(msg); break;
     case 'ev': game.onEvent(msg); break;
@@ -183,7 +185,7 @@ function applySavedProfile() {
   if (savedApplied || app.training) return;
   savedApplied = true;
   const sig = store.get('sig', null);
-  app.send({ t: 'profile', weapon: store.get('weapon', 'ar'), legend: store.get('legend', 'bastione'), ...(sig ? { sig: sig.h, color: sig.c } : {}) });
+  app.send({ t: 'profile', weapon: store.get('weapon', 'ar'), legend: store.get('legend', 'bastione'), ...(sig ? { sig: sig.h, color: sig.c, face: sig.f } : {}) });
 }
 
 function route() {
@@ -220,7 +222,7 @@ function renderLobby() {
       <span class="sw ${p.color ? 'has' : ''}" style="${p.color ? `background:${esc(p.color)}` : ''}" title="Colore maglia"></span>
       <span class="nm">${esc(p.name)}${p.id === app.myId ? '<small>tu</small>' : ''}${p.id === L.hostId ? '<small>host</small>' : ''}</span>
       <span class="meta">${legendIcon(p.legend, LEGENDS[p.legend]?.color)}<span>${esc(WEAPONS[p.weapon]?.name)}</span>
-        ${!p.scanned ? '<span class="pill no">Niente scansione</span>' : p.ready ? '<span class="pill ok">Pronto</span>' : '<span class="pill">In attesa</span>'}</span>
+        ${p.scanned ? `<span class="pill">${p.hasFace ? 'Viso ✓' : 'Solo maglia'}</span>` : ''}${!p.scanned ? '<span class="pill no">Niente scansione</span>' : p.ready ? '<span class="pill ok">Pronto</span>' : '<span class="pill">In attesa</span>'}</span>
     </div>`;
   if (mode.teams) {
     $('roster').innerHTML = ['red', 'blue'].map((t) => {
@@ -243,7 +245,7 @@ function renderLobby() {
     $('weaponPick').innerHTML = weaponCards(me.weapon);
     $('btnReady').textContent = me.ready ? 'Pronto ✓' : 'Pronto';
     $('btnReady').classList.toggle('on', me.ready);
-    $('btnScan').textContent = me.scanned ? 'Rifai scansione' : 'Scansiona maglia';
+    $('btnScan').textContent = me.scanned ? 'Rifai scansione' : 'Scansiona viso e maglia';
   }
 
   // avvio (host)
@@ -281,7 +283,7 @@ $('lobby').addEventListener('click', (e) => {
 $('btnReady').onclick = async () => {
   const me = app.me; if (!me) return;
   if (!me.scanned && !me.ready) {
-    const go = await dialog('Prima scansiona la tua maglia: serve agli altri per riconoscerti quando ti colpiscono.', { ok: 'Scansiona ora', cancel: 'Dopo' });
+    const go = await dialog('Prima fai la scansione di viso e maglia: serve agli altri telefoni per riconoscerti quando ti colpiscono.', { ok: 'Scansiona ora', cancel: 'Dopo' });
     if (go) openScan();
     return;
   }
@@ -313,12 +315,13 @@ app.goFullscreen = goFullscreen;
 function loadAI() {
   const el = $('aiStatus');
   el.className = 'ai-status'; el.textContent = 'AI: caricamento modello…';
-  loadDetector().then(() => { el.textContent = 'AI pronta: riconoscimento persone attivo'; el.classList.add('ok'); })
+  Promise.all([loadDetector(), loadFace().catch((e) => { console.warn('volti non disponibili', e); })])
+    .then(([, f]) => { el.textContent = f ? 'AI pronta: persone e volti' : 'AI pronta: persone (volti non disponibili)'; el.classList.add('ok'); })
     .catch((e) => { console.error(e); el.textContent = 'AI non disponibile su questo dispositivo'; el.classList.add('err'); });
 }
 
-// ---------- scansione maglia ----------
-let scanStream = null, scanFacing = 'environment', scanResult = null;
+// ---------- scansione giocatore (viso + maglia) ----------
+let scanStream = null, scanFacing = 'user', scanResult = null;
 const sampler = new Sampler(200);
 
 async function startScanCam() {
@@ -338,7 +341,7 @@ export function openScan() {
   scanResult = null;
   $('scanSwatch').style.background = '';
   $('scanGo').textContent = 'Scansiona';
-  $('scanMsg').textContent = 'Scansiona la maglia che indossi TU: gli altri ti riconosceranno da questa. Meglio se un amico ti inquadra il petto col suo telefono, alla luce in cui giocherete.';
+  $('scanMsg').textContent = 'Fatti un selfie a un braccio di distanza: viso nell\'ovale e maglia sotto. Gli altri ti riconosceranno da viso e maglia.';
   $('scan').classList.add('show');
   game.pauseCamera?.(true);
   startScanCam();
@@ -357,33 +360,60 @@ $('scanClose').onclick = closeScan;
 $('scanGo').onclick = async () => {
   if (scanResult) { // salva
     store.set('sig', scanResult);
-    app.send({ t: 'profile', sig: scanResult.h, color: scanResult.c });
+    app.send({ t: 'profile', sig: scanResult.h, color: scanResult.c, face: scanResult.f });
     closeScan();
     return;
   }
   const v = $('scanCam');
   if (!v.videoWidth) return;
   $('scanGo').disabled = true;
-  $('scanMsg').textContent = 'Scansione… resta fermo';
+  $('scanMsg').textContent = 'Scansione… resta fermo e guarda il telefono';
+  let faceApiOk = true;
+  try { await loadFace(); } catch (e) { console.error(e); faceApiOk = false; }
+  const descs = [];
   const acc = new Float32Array(27);
-  let color = '#888888';
-  for (let i = 0; i < 12; i++) {
+  let shirtN = 0, color = null;
+  for (let i = 0; i < 10; i++) {
     const f = sampler.grab(v);
     if (f) {
-      const W = f.img.width, H = f.img.height;
-      // zona della guida a schermo (30%-70% in orizzontale, 22%-70% in verticale), circa
-      const x = W * 0.32, y = H * 0.26, w = W * 0.36, h = H * 0.4;
-      const hst = histogram(f.img, x, y, w, h);
-      for (let k = 0; k < 27; k++) acc[k] += hst[k] / 12;
-      if (i === 6) color = dominantColor(f.img, x, y, w, h);
+      const W = f.img.width, H = f.img.height, k = f.scale;
+      let x = W * 0.34, y = H * 0.58, w = W * 0.32, h = H * 0.32; // zona maglia se il viso non si vede
+      if (faceApiOk) {
+        const faces = await describeFaces(v, 416);
+        // il viso più grande è quello di chi si sta scansionando
+        const fc = faces.sort((a, b) => b.w * b.h - a.w * a.h)[0];
+        if (fc) {
+          descs.push(fc.desc);
+          // la maglia sta sotto il viso
+          x = (fc.x - fc.w * 0.3) * k; w = fc.w * 1.6 * k;
+          y = (fc.y + fc.h * 1.45) * k; h = Math.min(fc.h * 1.3 * k, H - y);
+        }
+      }
+      if (h > H * 0.08 && w > 4) {
+        const hst = histogram(f.img, x, y, w, h);
+        for (let j = 0; j < 27; j++) acc[j] += hst[j];
+        shirtN++;
+        if (!color) color = dominantColor(f.img, x, y, w, h);
+      }
     }
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 120));
   }
-  scanResult = { h: Array.from(acc, (x) => Math.round(x * 1000) / 1000), c: color };
-  $('scanSwatch').style.background = color;
   $('scanGo').disabled = false;
+  let face = null;
+  if (descs.length >= 3) {
+    face = new Array(128).fill(0);
+    for (const d of descs) for (let j = 0; j < 128; j++) face[j] += d[j] / descs.length;
+    face = face.map((x) => Math.round(x * 10000) / 10000);
+  }
+  if (!face && !shirtN) {
+    $('scanMsg').textContent = 'Non vedo né il viso né la maglia. Riprova con più luce, tenendo il telefono a un braccio di distanza.';
+    return;
+  }
+  scanResult = { h: shirtN ? Array.from(acc, (x) => Math.round((x / shirtN) * 1000) / 1000) : null, c: color, f: face };
+  $('scanSwatch').style.background = color || '';
   $('scanGo').textContent = 'Salva';
-  $('scanMsg').textContent = 'Fatto! Se il colore del riquadro somiglia alla tua maglia, salva. Altrimenti chiudi e riprova con più luce.';
+  $('scanMsg').textContent = (face ? 'Viso ✓ ' : 'Viso non trovato ✗ ') + (shirtN ? 'Maglia ✓' : 'Maglia non trovata ✗') +
+    (face && shirtN ? ' — tutto a posto, salva.' : ' — puoi salvare così o riprovare: più ne vede, meglio ti riconosce.');
 };
 $('btnScan').onclick = openScan;
 
