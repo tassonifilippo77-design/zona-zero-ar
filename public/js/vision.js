@@ -61,10 +61,25 @@ export function histogram(img, x0, y0, w, h) {
   return out;
 }
 
-// Somiglianza di Bhattacharyya (1 = identici)
+function soften(a) {
+  const hue = new Float32Array(12);
+  for (let h = 0; h < 12; h++) hue[h] = a[h * 2] + a[h * 2 + 1];
+  const out = new Float32Array(15);
+  for (let h = 0; h < 12; h++) out[h] = hue[h] * 0.6 + hue[(h + 11) % 12] * 0.2 + hue[(h + 1) % 12] * 0.2;
+  out[12] = a[24] * 0.75 + a[25] * 0.25;
+  out[13] = a[25] * 0.6 + a[24] * 0.2 + a[26] * 0.2;
+  out[14] = a[26] * 0.75 + a[25] * 0.25;
+  let sum = 0;
+  for (let i = 0; i < 15; i++) sum += out[i];
+  if (sum) for (let i = 0; i < 15; i++) out[i] /= sum;
+  return out;
+}
+
+// Somiglianza di Bhattacharyya (1 = identici) su colori ammorbiditi
 export function similarity(a, b) {
+  const A = soften(a), B = soften(b);
   let s = 0;
-  for (let i = 0; i < BINS; i++) s += Math.sqrt(a[i] * b[i]);
+  for (let i = 0; i < 15; i++) s += Math.sqrt(A[i] * B[i]);
   return s;
 }
 

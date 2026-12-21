@@ -318,7 +318,7 @@ function loadAI() {
 }
 
 // ---------- scansione maglia ----------
-let scanStream = null, scanFacing = 'user', scanResult = null;
+let scanStream = null, scanFacing = 'environment', scanResult = null;
 const sampler = new Sampler(200);
 
 async function startScanCam() {
@@ -338,7 +338,7 @@ export function openScan() {
   scanResult = null;
   $('scanSwatch').style.background = '';
   $('scanGo').textContent = 'Scansiona';
-  $('scanMsg').textContent = 'Fatti inquadrare il busto da un amico, oppure usa la fotocamera frontale. Serve buona luce.';
+  $('scanMsg').textContent = 'Scansiona la maglia che indossi TU: gli altri ti riconosceranno da questa. Meglio se un amico ti inquadra il petto col suo telefono, alla luce in cui giocherete.';
   $('scan').classList.add('show');
   game.pauseCamera?.(true);
   startScanCam();

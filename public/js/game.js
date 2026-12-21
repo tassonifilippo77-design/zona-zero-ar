@@ -278,7 +278,8 @@ export class Game {
       this.app.send({ t: 'hit', target: id, weapon: w.id, head: h.head, pellets: h.pellets });
     }
     if (!hits.size && ally) this.toast('Alleato! Non sparare', 'ally', 'ally');
-    else if (!hits.size && unknown) this.toast('Bersaglio non riconosciuto', 'bad', 'unk');
+    else if (!hits.size && unknown) this.toast('Non so chi è: colore maglia non riconosciuto', 'bad', 'unk');
+    else if (!hits.size && !this.boxes.length) this.toast('Nessuna persona nel mirino', '', 'miss');
 
     if (w.id !== 'sniper') this.bloom = Math.min(2.2, this.bloom + (w.auto ? 0.12 : 0.35));
     if (this.ammo === 0) setTimeout(() => this.startReload(), 250);

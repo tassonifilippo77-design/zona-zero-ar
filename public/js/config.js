@@ -91,7 +91,7 @@ export const TEAMS = {
 
 // Riconoscimento: soglie per abbinare il colore della maglia
 export const ID = {
-  minScore: 0.62,   // somiglianza minima (0..1) per dire "è lui"
+  minScore: 0.55,   // somiglianza minima (0..1) per dire "è lui"
   margin: 0.03,     // distacco minimo dal secondo candidato
   detectScore: 0.4, // confidenza minima del modello per "persona"
 };
